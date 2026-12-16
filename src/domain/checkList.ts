@@ -15,14 +15,15 @@ export interface CheckEntry<T = unknown> {
 }
 
 /**
- * Put a scan on top of the list. A product already in it moves to the top as it was (the owner may
- * have corrected its weight); a card whose lookup had failed or found nothing is replaced.
+ * Put a scan on top of the list. A product already in it moves to the top with what the lookup just
+ * found, keeping the weight the owner set; a card whose lookup had failed or found nothing is replaced.
  */
 export function addScan<T>(list: CheckEntry<T>[], scan: CheckEntry<T>): CheckEntry<T>[] {
   const existing = list.find((e) => e.barcode === scan.barcode)
   const rest = list.filter((e) => e.barcode !== scan.barcode)
-  const keep = existing && existing.status === 'found' ? { ...existing, scannedAt: scan.scannedAt } : scan
-  return [keep, ...rest]
+  const keepWeight = existing?.status === 'found' && scan.status === 'found'
+  const next = keepWeight ? { ...scan, weight: existing.weight, weightFromPackage: existing.weightFromPackage } : scan
+  return [next, ...rest]
 }
 
 export function removeScan<T>(list: CheckEntry<T>[], barcode: string): CheckEntry<T>[] {

@@ -14,6 +14,8 @@ interface Props {
   eaten: { kcal: number; protein: number }
   /** The slot's name once it was added to the diary in this visit. */
   addedTo: string | null
+  /** Why adding to the diary failed, if it did. */
+  addError: string | null
   onOpen: () => void
   onWeight: (weight: string) => void
   onRemove: () => void
@@ -46,10 +48,17 @@ export function CheckCard(props: Props) {
   const per100 = item ? per100Of(item) : null
   const numbers = per100 && grams !== null ? checkNumbers(per100, grams) : null
   const ratio = per100 ? checkNumbers(per100, 100).proteinPer100kcal : null
-  const left = numbers && targets ? leftAfter(targets, eaten, numbers.macros) : null
+  // Once added, today's diary already holds it: what's left now, without counting it twice.
+  const left =
+    numbers && targets ? leftAfter(targets, eaten, addedTo ? { kcal: 0, protein: 0 } : numbers.macros) : null
 
   const remove = (
-    <button type="button" aria-label={`Remove ${title}`} className="px-1 text-lg leading-none text-danger" onClick={props.onRemove}>
+    <button
+      type="button"
+      aria-label={`Remove ${title}`}
+      className="-mr-2 -mt-1 grid h-11 w-11 shrink-0 place-items-center text-xl leading-none text-danger"
+      onClick={props.onRemove}
+    >
       ×
     </button>
   )
@@ -106,13 +115,11 @@ export function CheckCard(props: Props) {
               onFocus={(e) => e.target.select()}
             />
             <span className="text-sm text-muted">{unit}</span>
-            <span className={`text-xs ${entry.weightFromPackage ? 'text-muted' : 'text-warn'}`}>
-              {entry.weightFromPackage
-                ? isFood(item)
-                  ? '· serving size'
-                  : '· package weight'
-                : '· no package weight, type it'}
-            </span>
+            {entry.weightFromPackage ? (
+              <span className="text-xs text-muted">{isFood(item) ? '· serving size' : '· package weight'}</span>
+            ) : (
+              grams === null && <span className="text-xs text-warn">· no package weight, type it</span>
+            )}
           </div>
 
           {numbers ? (
@@ -148,7 +155,7 @@ export function CheckCard(props: Props) {
               {left ? (
                 <>
                   <span className={left.kcal < 0 ? 'text-danger' : ''}>
-                    After this:{' '}
+                    {addedTo ? 'Left now' : 'After this'}:{' '}
                     <b>{left.kcal < 0 ? `${formatNumber(-left.kcal)} kcal over` : `${formatNumber(left.kcal)} kcal left`}</b>
                   </span>{' '}
                   ·{' '}
@@ -165,6 +172,7 @@ export function CheckCard(props: Props) {
               {addedTo ? `✓ Added to ${addedTo}` : 'Add to diary'}
             </Button>
           )}
+          {props.addError && <p className="text-sm text-danger">{props.addError}</p>}
         </div>
       )}
     </section>

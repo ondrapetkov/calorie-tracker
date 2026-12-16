@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { addScan, checkNumbers, leftAfter, removeScan, type CheckEntry } from './checkList'
 
-const entry = (barcode: string, weight = ''): CheckEntry => ({
+const entry = (barcode: string, weight = ''): CheckEntry<{ kcal: number }> => ({
   barcode,
   status: 'found',
   item: null,
@@ -16,10 +16,11 @@ describe('the check list', () => {
     expect(list.map((e) => e.barcode)).toEqual(['b', 'a'])
   })
 
-  it('moves a product scanned again to the top, keeping its card as it was', () => {
-    const list = addScan([entry('b'), entry('a', '75')], { ...entry('a', '60'), scannedAt: 9 })
+  it('moves a product scanned again to the top, with the fresh lookup but the weight the owner set', () => {
+    const old = { ...entry('a', '75'), item: { kcal: 100 } }
+    const list = addScan([entry('b'), old], { ...entry('a', '60'), item: { kcal: 120 }, scannedAt: 9 })
     expect(list.map((e) => e.barcode)).toEqual(['a', 'b'])
-    expect(list[0].weight).toBe('75')
+    expect(list[0]).toMatchObject({ weight: '75', item: { kcal: 120 }, scannedAt: 9 })
   })
 
   it('replaces a card whose lookup had failed', () => {

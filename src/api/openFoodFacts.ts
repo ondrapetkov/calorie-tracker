@@ -66,16 +66,26 @@ const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() !=
 
 const UNIT_TO_G: Record<string, number> = { g: 1, gr: 1, kg: 1000, ml: 1, cl: 10, dl: 100, l: 1000 }
 
+/** "1.000 g" is a thousand grams (a dot as thousands separator); "1.5 kg" and "0,5 l" are decimals. */
+function toUnits(num: string, unit: string): number {
+  const small = UNIT_TO_G[unit] < 1000
+  const n = small && /^\d{1,3}\.\d{3}$/.test(num) ? Number(num.replace('.', '')) : Number(num.replace(',', '.'))
+  return n * UNIT_TO_G[unit]
+}
+
+const AMOUNT = String.raw`(\d+(?:[.,]\d+)?)\s*(kg|gr|g|ml|cl|dl|l)\b`
+
 /**
  * One package's weight in g or ml from Open Food Facts' quantity: "60 g", "1 kg", "0,5 l", "25 cl";
- * one piece of a multipack ("4 x 25 g" is 25). Falls back to the numeric product_quantity.
+ * one piece of a multipack ("4 x 25 g" and "100 g (4 x 25 g)" are 25). Falls back to the numeric
+ * product_quantity.
  */
 export function packageWeight(quantity: unknown, productQuantity: unknown): number | null {
   const q = str(quantity)
   if (q) {
-    const m = q.match(/(?:(\d+)\s*[x×*]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|gr|g|ml|cl|dl|l)\b/i)
+    const m = q.match(new RegExp(String.raw`\d+\s*[x×*]\s*` + AMOUNT, 'i')) ?? q.match(new RegExp(AMOUNT, 'i'))
     if (m) {
-      const n = Number(m[2].replace(',', '.')) * UNIT_TO_G[m[3].toLowerCase()]
+      const n = toUnits(m[1], m[2].toLowerCase())
       if (n > 0) return Math.round(n * 10) / 10
     }
   }

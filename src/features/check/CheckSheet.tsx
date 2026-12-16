@@ -46,6 +46,7 @@ export function CheckSheet({ onClose }: { onClose: () => void }) {
   const [adding, setAdding] = useState<{ entry: CheckEntry<Item>; grams: number } | null>(null)
   /** Cards added to the diary in this visit, by barcode: the slot they went to. */
   const [added, setAdded] = useState<Record<string, Slot>>({})
+  const [addErrors, setAddErrors] = useState<Record<string, string>>({})
 
   const today = localDate()
   const { targets } = useTargets()
@@ -81,11 +82,17 @@ export function CheckSheet({ onClose }: { onClose: () => void }) {
 
   const addToDiary = async (entry: CheckEntry<Item>, grams: number, slot: Slot) => {
     const item = entry.item!
-    let food = isFood(item) ? item : item.externalId ? await repo.findFoodByExternalId(item.externalId) : undefined
-    if (!food && !isFood(item)) food = await repo.saveFood(draftToInput(item))
-    if (!food) return
-    await repo.logFood({ food, grams, date: today, slot })
-    setAdded((a) => ({ ...a, [entry.barcode]: slot }))
+    try {
+      // The saved food as it is now (the card's copy may be old), else the product saved as a food.
+      let food = await repo.findFoodByExternalId(entry.barcode)
+      if (!food && !isFood(item)) food = await repo.saveFood(draftToInput(item))
+      if (!food) throw new Error('This food was deleted. Scan it again.')
+      await repo.logFood({ food, grams, date: today, slot })
+      setAdded((a) => ({ ...a, [entry.barcode]: slot }))
+      setAddErrors(({ [entry.barcode]: _gone, ...rest }) => rest)
+    } catch (e) {
+      setAddErrors((all) => ({ ...all, [entry.barcode]: e instanceof Error ? e.message : "Couldn't add it." }))
+    }
   }
 
   return (
@@ -132,9 +139,12 @@ export function CheckSheet({ onClose }: { onClose: () => void }) {
               targets={targets ? { kcal: targets.kcal, protein: targets.protein } : null}
               eaten={{ kcal: eaten.kcal, protein: eaten.protein }}
               addedTo={added[entry.barcode] ? SLOT_LABELS[added[entry.barcode]] : null}
+              addError={addErrors[entry.barcode] ?? null}
               onOpen={() => setOpenCode(entry.barcode)}
               onWeight={(weight) =>
-                setList((all) => all.map((e) => (e.barcode === entry.barcode ? { ...e, weight } : e)))
+                setList((all) =>
+                  all.map((e) => (e.barcode === entry.barcode ? { ...e, weight, weightFromPackage: false } : e)),
+                )
               }
               onRemove={() => setList((all) => removeScan(all, entry.barcode))}
               onRetry={() => void scan(entry.barcode)}

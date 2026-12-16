@@ -25,6 +25,10 @@ export function Scanner({ onDetected, continuous = false, compact = false }: Pro
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const runningRef = useRef(false)
+  /** A camera request is pending: a second Start (or the auto-start) must not open another stream. */
+  const startingRef = useRef(false)
+  /** Bumped by every stop, so a stream that arrives after it is stopped at once instead of left running. */
+  const generationRef = useRef(0)
   const onDetectedRef = useRef(onDetected)
   onDetectedRef.current = onDetected
   const continuousRef = useRef(continuous)
@@ -35,6 +39,8 @@ export function Scanner({ onDetected, continuous = false, compact = false }: Pro
   const [stats, setStats] = useState<Stats | null>(null)
 
   const stop = useCallback(() => {
+    generationRef.current++
+    startingRef.current = false
     runningRef.current = false
     streamRef.current?.getTracks().forEach((t) => t.stop())
     streamRef.current = null
@@ -97,6 +103,9 @@ export function Scanner({ onDetected, continuous = false, compact = false }: Pro
   }, [stop])
 
   const start = useCallback(async () => {
+    if (startingRef.current || runningRef.current) return
+    startingRef.current = true
+    const generation = generationRef.current
     setError(null)
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -107,6 +116,12 @@ export function Scanner({ onDetected, continuous = false, compact = false }: Pro
         },
         audio: false,
       })
+      if (generation !== generationRef.current) {
+        // Stopped (closed, hidden, unmounted) while the camera was being opened.
+        stream.getTracks().forEach((t) => t.stop())
+        return
+      }
+      startingRef.current = false
       streamRef.current = stream
       const video = videoRef.current!
       video.srcObject = stream

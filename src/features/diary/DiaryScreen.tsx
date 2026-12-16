@@ -39,7 +39,7 @@ export function DiaryScreen({ onOpenTargets }: { onOpenTargets: () => void }) {
   const savedAsMeal = (name: string) => showToast(`Saved as meal ${name}`)
 
   return (
-    <div className="mx-auto max-w-xl space-y-4 px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1rem)]">
+    <div className="mx-auto max-w-xl space-y-4 px-4 pb-44 pt-[calc(env(safe-area-inset-top)+1rem)]">
       <div className="flex items-center justify-between">
         <Button variant="ghost" className="px-3" onClick={() => setDate(addDays(date, -1))} aria-label="Previous day">
           ‹
