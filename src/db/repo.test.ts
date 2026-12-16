@@ -299,6 +299,17 @@ describe('meals', () => {
     expect((await repo.entriesForDate('2026-10-08')).length).toBe(1)
   })
 
+  it('knows the last diary day each meal was eaten on', async () => {
+    const { mealId } = await setup()
+    const other = await repo.saveMeal({ name: 'Nikdy', servings: 1, note: null, items: [] })
+    await repo.logMeal({ mealId, servings: 1, date: '2026-12-10', slot: 'lunch' })
+    // Logged later, but to an earlier day: the later day still counts.
+    await repo.logMeal({ mealId, servings: 1, date: '2026-12-08', slot: 'lunch' })
+    const meals = await repo.listMeals()
+    expect(meals.find((m) => m.meal.id === mealId)!.lastEatenDate).toBe('2026-12-10')
+    expect(meals.find((m) => m.meal.id === other)!.lastEatenDate).toBeNull()
+  })
+
   it('lists the most recently logged meal first', async () => {
     const { chicken, mealId } = await setup()
     const other = await repo.saveMeal({ name: 'Omeleta', servings: 1, note: null, items: [{ foodId: chicken.id, grams: 100 }] })
