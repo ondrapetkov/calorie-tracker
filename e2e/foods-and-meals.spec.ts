@@ -318,3 +318,35 @@ test('typing a long note keeps the editor where it is scrolled to', async ({ pag
   const after = await scroller.evaluate((el) => el.scrollTop)
   expect(after).toBeGreaterThanOrEqual(before - 2)
 })
+
+test("a meal's ingredients show their tags and open the food, and the meal says when it was last eaten", async ({ page }) => {
+  const chicken = 'Kuřecí prsa bez kůže, syrová' // tagged Chicken 🍗
+  await tab(page, 'Meals')
+  await page.getByRole('button', { name: 'New meal' }).click()
+  const editor = sheet(page, 'New meal')
+  await editor.getByLabel('Name', { exact: true }).fill('Kuře')
+  await editor.getByRole('button', { name: '+ Add ingredient' }).click()
+  await pickFood(page, 'kureci prsa', chicken)
+  await page.getByLabel(/Amount \(g\)/).fill('150')
+  await page.getByRole('button', { name: 'Add to meal' }).click()
+  await editor.getByRole('button', { name: 'Done' }).click()
+  await expect(editor).toBeHidden()
+
+  await page.getByRole('button', { name: /^Kuře/ }).first().click()
+  const detail = sheet(page, 'Kuře')
+  await expect(detail).toContainText('Not eaten yet')
+  const ingredient = detail.getByRole('button', { name: new RegExp(chicken) })
+  await expect(ingredient).toContainText('🍗')
+  await expect(ingredient).toContainText('150 g')
+
+  await ingredient.click()
+  const food = sheet(page, 'Edit food')
+  await expect(food.getByLabel('Name', { exact: true })).toHaveValue(chicken)
+  await food.getByRole('button', { name: 'Close' }).click()
+  await expect(food).toBeHidden()
+  await expect(detail).toBeVisible()
+
+  await detail.getByRole('button', { name: 'Add to diary' }).click()
+  await page.getByRole('button', { name: /^Kuře/ }).first().click()
+  await expect(sheet(page, 'Kuře')).toContainText('Last eaten today')
+})

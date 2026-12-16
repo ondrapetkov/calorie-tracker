@@ -9,6 +9,7 @@ import { EMPTY_FILTER, isFilterActive, matchesTagFilter, type TagFilter } from '
 import { liveTagIds } from '../../domain/tags'
 import { TagFilterBar } from '../tags/TagFilterBar'
 import { useVocabulary } from '../tags/useVocabulary'
+import { EditFoodSheet } from './EditFoodSheet'
 
 export function FoodsPanel() {
   const [query, setQuery] = useState('')
@@ -70,24 +71,7 @@ export function FoodsPanel() {
           />
         </Sheet>
       )}
-      {editing && (
-        <Sheet title="Edit food" onClose={() => setEditing(null)}>
-          <p className="mb-4 text-sm text-muted">
-            Past diary entries keep the values they were logged with; changes apply to future entries.
-          </p>
-          <FoodForm
-            initial={editing}
-            onSubmit={async (input) => {
-              await repo.updateFood(editing.id, input)
-              setEditing(null)
-            }}
-            onDelete={async () => {
-              await repo.deleteFood(editing.id)
-              setEditing(null)
-            }}
-          />
-        </Sheet>
-      )}
+      {editing && <EditFoodSheet food={editing} onClose={() => setEditing(null)} />}
     </div>
   )
 }
