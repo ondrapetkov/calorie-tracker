@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, dayLabel, localDate, parseLocalDate } from './dates'
+import { addDays, dayLabel, lastEatenText, localDate, parseLocalDate } from './dates'
 
 describe('dates', () => {
   it('formats a local date without timezone shifts', () => {
@@ -18,5 +18,20 @@ describe('dates', () => {
     expect(dayLabel('2026-10-07', '2026-10-08')).toBe('Yesterday')
     expect(dayLabel('2026-10-09', '2026-10-08')).toBe('Tomorrow')
     expect(dayLabel('2026-10-01', '2026-10-08')).toMatch(/Thu/)
+  })
+})
+
+describe('lastEatenText', () => {
+  it('says when a meal was last eaten, by diary day', () => {
+    expect(lastEatenText(null, '2026-12-16')).toBe('Not eaten yet')
+    expect(lastEatenText('2026-12-16', '2026-12-16')).toBe('Last eaten today')
+    expect(lastEatenText('2026-12-15', '2026-12-16')).toBe('Last eaten yesterday')
+    expect(lastEatenText('2026-12-13', '2026-12-16')).toBe('Last eaten 3 days ago · Sun 13 Dec')
+    expect(lastEatenText('2026-11-16', '2026-12-16')).toBe('Last eaten 30 days ago · Mon 16 Nov')
+  })
+
+  it('names a day ahead as planned', () => {
+    expect(lastEatenText('2026-12-17', '2026-12-16')).toBe('Planned for tomorrow')
+    expect(lastEatenText('2026-12-19', '2026-12-16')).toBe('Planned for Sat 19 Dec')
   })
 })

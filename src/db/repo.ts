@@ -69,6 +69,8 @@ export interface MealDetail {
   slots: Slot[]
   /** Live ingredient tags, computed from the ingredients and the hand-made changes, in vocabulary order. */
   tagIds: string[]
+  /** The latest diary day the meal was logged to; null when never (or not known, from getMeal). */
+  lastEatenDate: string | null
 }
 
 /** A tag or group name is already used (compared ignoring case, diacritics and spaces). */
@@ -168,6 +170,7 @@ export function createRepo(db: AppDB = defaultDb) {
       perServing: mealPerServing(ingredients, meal.servings),
       slots: meal.slots ?? [],
       tagIds: liveTagIds(vocab, tags),
+      lastEatenDate: null,
     }
   }
 
@@ -571,9 +574,12 @@ export function createRepo(db: AppDB = defaultDb) {
       )
       const entries = await db.logEntries.filter((e) => e.mealId !== null && e.deletedAt === null).toArray()
       const lastLogged = new Map<string, number>()
+      const lastDate = new Map<string, string>()
       for (const e of entries) {
         lastLogged.set(e.mealId!, Math.max(lastLogged.get(e.mealId!) ?? 0, e.loggedAt))
+        if (e.date > (lastDate.get(e.mealId!) ?? '')) lastDate.set(e.mealId!, e.date)
       }
+      for (const d of details) d.lastEatenDate = lastDate.get(d.meal.id) ?? null
       return details.sort(
         (a, b) =>
           (lastLogged.get(b.meal.id) ?? 0) - (lastLogged.get(a.meal.id) ?? 0) ||

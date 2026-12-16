@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Button, Sheet, inputCls } from '../../components/ui'
 import { repo, type MealDetail } from '../../db/repo'
-import { localDate } from '../../domain/dates'
+import { lastEatenText, localDate } from '../../domain/dates'
+import type { Food } from '../../db/schema'
+import { EditFoodSheet } from '../foods/EditFoodSheet'
 import { SLOTS, SLOT_LABELS, defaultSlot } from '../../domain/nutrition'
 import { matchesQuery } from '../../domain/search'
 import { EMPTY_FILTER, isFilterActive, matchesTagFilter, type TagFilter } from '../../domain/tagFilter'
@@ -19,6 +21,8 @@ export function MealsScreen() {
   const [creating, setCreating] = useState(false)
   const [viewing, setViewing] = useState<string | null>(null)
   const [editing, setEditing] = useState<MealDetail | null>(null)
+  /** An ingredient's food opened from the meal's details. */
+  const [openFood, setOpenFood] = useState<Food | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<TagFilter>(EMPTY_FILTER)
@@ -135,16 +139,47 @@ export function MealsScreen() {
       {viewed && !editing && (
         <Sheet title={viewed.meal.name} onClose={() => setViewing(null)}>
           <div className="space-y-4">
+            <p className="text-sm text-muted">
+              <span aria-hidden="true">🕐 </span>
+              {lastEatenText(viewed.lastEatenDate)}
+            </p>
             <div>
               <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Ingredients</h3>
-              {viewed.items.map((i) => (
-                <div key={i.id} className="flex justify-between border-b border-line py-1.5 text-sm">
-                  <span className="truncate pr-2">{i.food?.name ?? '(deleted food)'}</span>
-                  <span className="text-muted">
-                    {formatNumber(i.grams)} {i.food?.basis ?? 'g'}
+              {viewed.items.map((i) => {
+                const food = i.food
+                const amount = (
+                  <span className="shrink-0 text-muted">
+                    {formatNumber(i.grams)} {food?.basis ?? 'g'}
                   </span>
-                </div>
-              ))}
+                )
+                // A deleted food keeps its place in the meal (its values still count) but can't be opened.
+                if (!food || food.deletedAt !== null) {
+                  return (
+                    <div key={i.id} className="flex justify-between border-b border-line py-2 text-sm">
+                      <span className="truncate pr-2 text-muted">{food ? `${food.name} (deleted)` : '(deleted food)'}</span>
+                      {amount}
+                    </div>
+                  )
+                }
+                const icons = tagLabels(vocab, food.tagIds ?? []).map((t) => t.icon)
+                return (
+                  <button
+                    key={i.id}
+                    type="button"
+                    onClick={() => setOpenFood(food)}
+                    className="flex w-full items-center gap-2 border-b border-line py-2 text-left text-sm active:bg-surface-2"
+                  >
+                    <span className="min-w-0 flex-1 truncate">
+                      {food.name}
+                      {icons.length > 0 && <span className="ml-1.5">{[...new Set(icons)].join('')}</span>}
+                    </span>
+                    {amount}
+                    <span aria-hidden="true" className="text-muted">
+                      ›
+                    </span>
+                  </button>
+                )
+              })}
               {viewed.meal.note && <p className="mt-2 whitespace-pre-line break-words text-sm text-muted">{viewed.meal.note}</p>}
             </div>
             <p className="text-sm text-muted">
@@ -180,6 +215,8 @@ export function MealsScreen() {
           </div>
         </Sheet>
       )}
+      {/* After the meal's sheet, so it opens on top of it. */}
+      {openFood && <EditFoodSheet food={openFood} onClose={() => setOpenFood(null)} />}
     </div>
   )
 }

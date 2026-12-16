@@ -26,3 +26,13 @@ export function dayLabel(date: string, today: string = localDate()): string {
     month: 'short',
   })
 }
+
+/** "Last eaten 3 days ago · Sat 13 Dec" for a meal's latest diary day; "Not eaten yet" without one. */
+export function lastEatenText(lastDate: string | null, today: string = localDate()): string {
+  if (!lastDate) return 'Not eaten yet'
+  if (lastDate > today) return `Planned for ${dayLabel(lastDate, today).replace('Tomorrow', 'tomorrow')}`
+  if (lastDate === today) return 'Last eaten today'
+  if (lastDate === addDays(today, -1)) return 'Last eaten yesterday'
+  const days = Math.round((parseLocalDate(today).getTime() - parseLocalDate(lastDate).getTime()) / 86_400_000)
+  return `Last eaten ${days} days ago · ${dayLabel(lastDate, today)}`
+}
