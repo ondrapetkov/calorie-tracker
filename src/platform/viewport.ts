@@ -44,22 +44,50 @@ export function portraitScreenHeight(): number {
   return Math.max(window.screen.height, window.screen.width)
 }
 
+/**
+ * When to re-check after start-up or a return to the app (ms). iOS can settle its viewport late
+ * without firing a resize event: after a cold start (opening the app after a long time) it first
+ * reports the short viewport, then quietly corrects it. Measuring only once left the app stretched
+ * below the screen, with the tab bar sunk, until the next lock/unlock.
+ */
+export const RECHECK_MS = [100, 400, 1000, 2500, 5000]
+
+/**
+ * Call `measure` now and whenever the viewport may have changed: right away and a few times over
+ * the next seconds on start-up, on return to the app (visibilitychange, pageshow, focus), on
+ * resize and orientation change; and on every visual-viewport resize.
+ */
+export function keepMeasuring(
+  measure: () => void,
+  on: { window: EventTarget; document: EventTarget; visualViewport?: EventTarget | null },
+): void {
+  let timers: ReturnType<typeof setTimeout>[] = []
+  const burst = () => {
+    timers.forEach(clearTimeout)
+    measure()
+    timers = RECHECK_MS.map((ms) => setTimeout(measure, ms))
+  }
+  burst()
+  for (const type of ['resize', 'orientationchange', 'pageshow', 'focus']) on.window.addEventListener(type, burst)
+  on.document.addEventListener('visibilitychange', burst)
+  on.visualViewport?.addEventListener('resize', measure)
+}
+
 /** Apply the compensation to #root and keep it up to date. Returns the current value. */
 export function installViewportFix(): () => number {
   let current = 0
   const apply = () => {
-    current = viewportDeficit({
+    const next = viewportDeficit({
       standalone: isStandalone(),
       innerWidth: window.innerWidth,
       innerHeight: window.innerHeight,
       screenHeight: portraitScreenHeight(),
       safeAreaTop: measureSafeArea('top'),
     })
+    if (next === current && document.documentElement.style.getPropertyValue('--viewport-deficit')) return
+    current = next
     document.documentElement.style.setProperty('--viewport-deficit', `${current}px`)
   }
-  apply()
-  window.addEventListener('resize', apply)
-  window.addEventListener('orientationchange', apply)
-  document.addEventListener('visibilitychange', apply)
+  keepMeasuring(apply, { window, document, visualViewport: window.visualViewport })
   return () => current
 }
