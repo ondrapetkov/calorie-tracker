@@ -16,12 +16,14 @@ import { DayTotals } from './DayTotals'
 import { CalendarSheet } from './CalendarSheet'
 import { EditEntrySheet } from './EditEntrySheet'
 import { SaveAsMealSheet } from './SaveAsMealSheet'
+import { CheckSheet } from '../check/CheckSheet'
 
 export function DiaryScreen({ onOpenTargets }: { onOpenTargets: () => void }) {
   const [date, setDate] = useState(localDate)
   const [adding, setAdding] = useState<Slot | null>(null)
   const [editing, setEditing] = useState<LogEntry | null>(null)
   const [calendarOpen, setCalendarOpen] = useState(false)
+  const [checking, setChecking] = useState(false)
   const [savingSlot, setSavingSlot] = useState<LogEntry[] | null>(null)
   const [showToast, toastNode] = useToast({ raised: true })
 
@@ -37,7 +39,7 @@ export function DiaryScreen({ onOpenTargets }: { onOpenTargets: () => void }) {
   const savedAsMeal = (name: string) => showToast(`Saved as meal ${name}`)
 
   return (
-    <div className="mx-auto max-w-xl space-y-4 px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1rem)]">
+    <div className="mx-auto max-w-xl space-y-4 px-4 pb-44 pt-[calc(env(safe-area-inset-top)+1rem)]">
       <div className="flex items-center justify-between">
         <Button variant="ghost" className="px-3" onClick={() => setDate(addDays(date, -1))} aria-label="Previous day">
           ‹
@@ -122,6 +124,17 @@ export function DiaryScreen({ onOpenTargets }: { onOpenTargets: () => void }) {
 
       <button
         type="button"
+        aria-label="Check foods"
+        onClick={() => setChecking(true)}
+        className="fixed bottom-[calc(env(safe-area-inset-bottom)+9.5rem)] right-[1.375rem] z-20 grid h-11 w-11 place-items-center rounded-full border-[1.5px] border-accent bg-surface-2 text-accent shadow-lg active:bg-surface"
+      >
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M16.5 8v8" />
+        </svg>
+      </button>
+
+      <button
+        type="button"
         aria-label="Add food"
         onClick={() => setAdding(defaultSlot(new Date().getHours()))}
         className="fixed bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] right-4 z-20 h-14 w-14 rounded-full bg-accent text-3xl leading-none text-on-accent shadow-lg active:bg-accent-dim"
@@ -157,6 +170,7 @@ export function DiaryScreen({ onOpenTargets }: { onOpenTargets: () => void }) {
           onSavedAsMeal={savedAsMeal}
         />
       )}
+      {checking && <CheckSheet onClose={() => setChecking(false)} />}
       {savingSlot && (
         <SaveAsMealSheet
           entries={savingSlot}

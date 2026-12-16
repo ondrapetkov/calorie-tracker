@@ -314,7 +314,10 @@ describe('save as meal', () => {
     const chicken = await repo.saveFood({ ...oats, name: 'Kuřecí prsa', per100: { ...oats.per100, kcal: 120 } })
     const rice = await repo.saveFood({ ...oats, name: 'Rýže', per100: { ...oats.per100, kcal: 365 } })
     const a = await repo.logFood({ food: chicken, grams: 150, date: '2026-11-16', slot: 'dinner' })
-    const b = await repo.logFood({ food: rice, grams: 100, date: '2026-11-16', slot: 'dinner' })
+    const logB = await repo.logFood({ food: rice, grams: 100, date: '2026-11-16', slot: 'dinner' })
+    // Logged a millisecond apart at most: give them distinct times so their order is certain.
+    await db.logEntries.update(logB.id, { loggedAt: a.loggedAt + 1 })
+    const b = { ...logB, loggedAt: a.loggedAt + 1 }
     return { chicken, rice, a, b }
   }
 

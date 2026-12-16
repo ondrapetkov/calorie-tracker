@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { lookupBarcode, type FoodDraft } from '../../api/openFoodFacts'
+import type { FoodDraft } from '../../api/openFoodFacts'
 import { Button, inputCls } from '../../components/ui'
-import { repo } from '../../db/repo'
 import type { Food } from '../../db/schema'
 import { decodeBarcode } from './decoder'
 import { Scanner } from './Scanner'
+import { lookupItem } from './lookup'
 
 interface Props {
   onFound: (item: Food | FoodDraft) => void
@@ -19,11 +19,8 @@ export function ScanView({ onFound, onNotFound }: Props) {
 
   const resolve = async (code: string) => {
     setStatus({ kind: 'busy', code })
-    // Saved foods win over the network: instant and works offline.
-    const saved = await repo.findFoodByExternalId(code)
-    if (saved) return onFound(saved)
-    const res = await lookupBarcode(code)
-    if (res.status === 'found') return onFound(res.draft)
+    const res = await lookupItem(code)
+    if (res.status === 'found') return onFound(res.item)
     if (res.status === 'not-found') return onNotFound(code)
     setStatus({
       kind: 'error',

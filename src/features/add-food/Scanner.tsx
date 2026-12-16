@@ -3,7 +3,15 @@ import { decodeBarcode } from './decoder'
 
 interface Props {
   onDetected: (barcode: string) => void
+  /** Keep scanning after a barcode is found (the Check screen); otherwise the camera stops. */
+  continuous?: boolean
+  /** A short camera strip that starts by itself (the Check screen), so scanned cards stay in view. */
+  compact?: boolean
 }
+
+/** In continuous mode: no scan at all this soon after one, and the same barcode not again for longer. */
+const ANY_COOLDOWN_MS = 1200
+const SAME_COOLDOWN_MS = 4000
 
 interface Stats {
   avgDecodeMs: number
@@ -12,18 +20,27 @@ interface Stats {
 
 const MAX_DECODE_WIDTH = 960
 
-export function Scanner({ onDetected }: Props) {
+export function Scanner({ onDetected, continuous = false, compact = false }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const runningRef = useRef(false)
+  /** A camera request is pending: a second Start (or the auto-start) must not open another stream. */
+  const startingRef = useRef(false)
+  /** Bumped by every stop, so a stream that arrives after it is stopped at once instead of left running. */
+  const generationRef = useRef(0)
   const onDetectedRef = useRef(onDetected)
   onDetectedRef.current = onDetected
+  const continuousRef = useRef(continuous)
+  continuousRef.current = continuous
+  const lastRef = useRef<{ code: string; at: number } | null>(null)
   const [active, setActive] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [stats, setStats] = useState<Stats | null>(null)
 
   const stop = useCallback(() => {
+    generationRef.current++
+    startingRef.current = false
     runningRef.current = false
     streamRef.current?.getTracks().forEach((t) => t.stop())
     streamRef.current = null
@@ -56,9 +73,19 @@ export function Scanner({ onDetected }: Props) {
         frames++
 
         if (code && runningRef.current) {
-          stop()
-          onDetectedRef.current(code)
-          return
+          if (!continuousRef.current) {
+            stop()
+            onDetectedRef.current(code)
+            return
+          }
+          const at = performance.now()
+          const last = lastRef.current
+          const tooSoon = last && (at - last.at < ANY_COOLDOWN_MS || (last.code === code && at - last.at < SAME_COOLDOWN_MS))
+          if (!tooSoon) {
+            lastRef.current = { code, at }
+            navigator.vibrate?.(40)
+            onDetectedRef.current(code)
+          }
         }
         const now = performance.now()
         if (now - windowStart > 1000) {
@@ -76,6 +103,9 @@ export function Scanner({ onDetected }: Props) {
   }, [stop])
 
   const start = useCallback(async () => {
+    if (startingRef.current || runningRef.current) return
+    startingRef.current = true
+    const generation = generationRef.current
     setError(null)
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -86,6 +116,12 @@ export function Scanner({ onDetected }: Props) {
         },
         audio: false,
       })
+      if (generation !== generationRef.current) {
+        // Stopped (closed, hidden, unmounted) while the camera was being opened.
+        stream.getTracks().forEach((t) => t.stop())
+        return
+      }
+      startingRef.current = false
       streamRef.current = stream
       const video = videoRef.current!
       video.srcObject = stream
@@ -100,6 +136,11 @@ export function Scanner({ onDetected }: Props) {
   }, [loop, stop])
 
   useEffect(() => {
+    if (compact) void start()
+    // Only on mount: a stopped camera stays stopped until the owner taps Start.
+  }, [])
+
+  useEffect(() => {
     const onHide = () => document.hidden && stop()
     document.addEventListener('visibilitychange', onHide)
     return () => {
@@ -110,10 +151,10 @@ export function Scanner({ onDetected }: Props) {
 
   return (
     <div>
-      <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-black">
+      <div className={`relative overflow-hidden rounded-xl bg-black ${compact ? 'h-44' : 'aspect-[4/3]'}`}>
         <video ref={videoRef} playsInline muted className="h-full w-full object-cover" />
         {active ? (
-          <div className="absolute inset-x-[10%] inset-y-[35%] rounded-lg border-2 border-accent" />
+          <div className={`absolute inset-x-[10%] rounded-lg border-2 border-accent ${compact ? 'inset-y-[25%]' : 'inset-y-[35%]'}`} />
         ) : (
           <div className="absolute inset-0 grid place-items-center text-sm text-muted">Camera off</div>
         )}
