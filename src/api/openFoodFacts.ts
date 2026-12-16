@@ -15,6 +15,8 @@ export interface FoodDraft {
   defaultServingLabel: string | null
   /** Bundled tags for basic foods; a guess from the categories for Open Food Facts products. */
   tagIds?: string[]
+  /** Weight of one package (one piece of a multipack) in g or ml, when the product says. */
+  packageG?: number | null
 }
 
 type Nutriments = Record<string, unknown>
@@ -55,11 +57,31 @@ interface RawProduct {
   quantity?: unknown
   serving_size?: unknown
   serving_quantity?: unknown
+  product_quantity?: unknown
   nutriments?: unknown
   categories_tags?: unknown
 }
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null)
+
+const UNIT_TO_G: Record<string, number> = { g: 1, gr: 1, kg: 1000, ml: 1, cl: 10, dl: 100, l: 1000 }
+
+/**
+ * One package's weight in g or ml from Open Food Facts' quantity: "60 g", "1 kg", "0,5 l", "25 cl";
+ * one piece of a multipack ("4 x 25 g" is 25). Falls back to the numeric product_quantity.
+ */
+export function packageWeight(quantity: unknown, productQuantity: unknown): number | null {
+  const q = str(quantity)
+  if (q) {
+    const m = q.match(/(?:(\d+)\s*[x×*]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|gr|g|ml|cl|dl|l)\b/i)
+    if (m) {
+      const n = Number(m[2].replace(',', '.')) * UNIT_TO_G[m[3].toLowerCase()]
+      if (n > 0) return Math.round(n * 10) / 10
+    }
+  }
+  const pq = typeof productQuantity === 'string' ? Number(productQuantity) : productQuantity
+  return typeof pq === 'number' && Number.isFinite(pq) && pq > 0 ? pq : null
+}
 
 export function productToDraft(p: RawProduct): FoodDraft | null {
   const name = str(p.product_name_cs) ?? str(p.product_name)
@@ -77,6 +99,7 @@ export function productToDraft(p: RawProduct): FoodDraft | null {
     per100: parseNutriments(nutriments),
     defaultServingG: typeof servingQty === 'number' && servingQty > 0 ? servingQty : null,
     defaultServingLabel: str(p.serving_size),
+    packageG: packageWeight(p.quantity, p.product_quantity),
     tagIds: Array.isArray(p.categories_tags)
       ? suggestTagsFromCategories(p.categories_tags.filter((c): c is string => typeof c === 'string'))
       : [],
@@ -84,7 +107,7 @@ export function productToDraft(p: RawProduct): FoodDraft | null {
 }
 
 const FIELDS =
-  'code,product_name,product_name_cs,brands,quantity,serving_size,serving_quantity,nutriments,categories_tags'
+  'code,product_name,product_name_cs,brands,quantity,product_quantity,serving_size,serving_quantity,nutriments,categories_tags'
 
 export type LookupResult =
   | { status: 'found'; draft: FoodDraft }

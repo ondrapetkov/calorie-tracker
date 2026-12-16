@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasCoreNutrients, parseNutriments, productToDraft } from './openFoodFacts'
+import { hasCoreNutrients, packageWeight, parseNutriments, productToDraft } from './openFoodFacts'
 
 describe('parseNutriments', () => {
   it('reads per-100 values and accepts numeric strings', () => {
@@ -64,5 +64,33 @@ describe('hasCoreNutrients', () => {
     const base = { kcal: 1, protein: 1, carbs: 1, fat: 1, fiber: null, sugar: null, salt: null }
     expect(hasCoreNutrients(base)).toBe(true)
     expect(hasCoreNutrients({ ...base, fat: null })).toBe(false)
+  })
+})
+
+describe('package weight', () => {
+  it('reads the package quantity in g or ml', () => {
+    expect(packageWeight('60 g', null)).toBe(60)
+    expect(packageWeight('1 kg', null)).toBe(1000)
+    expect(packageWeight('0,5 l', null)).toBe(500)
+    expect(packageWeight('330 ml', null)).toBe(330)
+    expect(packageWeight('1.5L', null)).toBe(1500)
+    expect(packageWeight('25 cl', null)).toBe(250)
+  })
+
+  it('takes one piece of a multipack', () => {
+    expect(packageWeight('4 x 25 g', 100)).toBe(25)
+    expect(packageWeight('6×330 ml', null)).toBe(330)
+  })
+
+  it('falls back to the numeric quantity, and is null when unknown', () => {
+    expect(packageWeight('1 bar', 45)).toBe(45)
+    expect(packageWeight(null, '45')).toBe(45)
+    expect(packageWeight('1 bar', null)).toBeNull()
+    expect(packageWeight(null, 0)).toBeNull()
+  })
+
+  it('is part of a product draft', () => {
+    const d = productToDraft({ product_name: 'Bar', quantity: '60 g', nutriments: {} })
+    expect(d!.packageG).toBe(60)
   })
 })
