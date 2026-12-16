@@ -1,4 +1,14 @@
-import { createContext, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+  type TextareaHTMLAttributes,
+} from 'react'
 import { createPortal } from 'react-dom'
 
 export const inputCls =
@@ -164,5 +174,34 @@ export function Slider({
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * A text area that grows with what's typed, wrapping long lines, up to about eight lines; past that
+ * it scrolls vertically.
+ */
+export function AutoTextarea({ className = '', value, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { value: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    // Measuring collapses the box for a moment, which would pull a scrolled sheet up: keep where
+    // every scrolling ancestor was.
+    const scrolled: [HTMLElement, number][] = []
+    for (let p = el.parentElement; p; p = p.parentElement) if (p.scrollTop > 0) scrolled.push([p, p.scrollTop])
+    el.style.height = 'auto'
+    const borders = el.offsetHeight - el.clientHeight
+    el.style.height = `${el.scrollHeight + borders}px`
+    for (const [p, top] of scrolled) p.scrollTop = top
+  }, [value])
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      value={value}
+      {...props}
+      className={`${inputCls} max-h-60 resize-none overflow-y-auto overflow-x-hidden break-words ${className}`}
+    />
   )
 }

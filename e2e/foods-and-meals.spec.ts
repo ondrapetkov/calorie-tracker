@@ -271,3 +271,50 @@ test('the meal list shows time of day and ingredient tags apart', async ({ page 
   // Badges in day order, whatever order the meal types were ticked in.
   await expect(row('Kuře večer i v poledne').getByLabel('Meal type: Lunch, Dinner')).toBeVisible()
 })
+
+test('a long meal note grows, then scrolls vertically', async ({ page }) => {
+  await tab(page, 'Meals')
+  await page.getByRole('button', { name: 'New meal' }).click()
+  const note = sheet(page, 'New meal').getByLabel('Note (optional)')
+  const box = () =>
+    note.evaluate((el) => ({
+      tag: el.tagName,
+      height: el.clientHeight,
+      scrollHeight: el.scrollHeight,
+      scrollWidth: el.scrollWidth,
+      width: el.clientWidth,
+    }))
+
+  await note.fill('Short')
+  const one = await box()
+  expect(one.tag).toBe('TEXTAREA')
+
+  await note.fill('A long line that has to wrap onto the next line instead of scrolling sideways, because nobody can read a note that way.')
+  const wrapped = await box()
+  expect(wrapped.height).toBeGreaterThan(one.height)
+  expect(wrapped.scrollWidth).toBeLessThanOrEqual(wrapped.width + 1)
+
+  await note.fill(Array.from({ length: 20 }, (_, i) => `Line ${i + 1}`).join('\n'))
+  const many = await box()
+  expect(many.height).toBeLessThan(many.scrollHeight)
+  expect(many.height).toBeLessThanOrEqual(260)
+})
+
+test('typing a long note keeps the editor where it is scrolled to', async ({ page }) => {
+  await tab(page, 'Meals')
+  await page.getByRole('button', { name: 'New meal' }).click()
+  const editor = sheet(page, 'New meal')
+  const note = editor.getByLabel('Note (optional)')
+  await note.fill(Array.from({ length: 6 }, (_, i) => `Line ${i + 1}`).join('\n'))
+  const scroller = editor.locator('div.overflow-y-auto').first()
+  // Room below the editor so it scrolls, then scroll to the bottom as when typing the last lines.
+  await scroller.evaluate((el) => {
+    ;(el.firstElementChild as HTMLElement).style.paddingTop = '900px'
+    el.scrollTop = el.scrollHeight
+  })
+  const before = await scroller.evaluate((el) => el.scrollTop)
+  await note.press('End')
+  await note.pressSequentially('more', { delay: 20 })
+  const after = await scroller.evaluate((el) => el.scrollTop)
+  expect(after).toBeGreaterThanOrEqual(before - 2)
+})

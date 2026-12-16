@@ -236,3 +236,11 @@ test('saving a slot as a meal leaves an AI one-off as it is', async ({ page }) =
   await expect(dinner.getByRole('button', { name: /Kuře s rýží/ })).toContainText('1 × meal')
   await expect(dinner.getByRole('button', { name: /Kebab v tortille/ })).toContainText('✨ AI estimate')
 })
+
+test('the Check button sits just above the add button', async ({ page }) => {
+  const check = (await page.getByRole('button', { name: 'Check foods' }).boundingBox())!
+  const add = (await page.getByRole('button', { name: 'Add food' }).boundingBox())!
+  const gap = add.y - (check.y + check.height)
+  expect(gap).toBeGreaterThanOrEqual(8)
+  expect(gap).toBeLessThanOrEqual(12)
+})

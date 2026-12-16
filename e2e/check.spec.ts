@@ -125,10 +125,10 @@ test('a product added from Check is not counted twice', async ({ page }) => {
 })
 
 test('closing Check stops the camera, even with a second start while the first was pending', async ({ page }) => {
-  // A fake camera that answers slowly and counts the streams it hands out and the ones stopped.
+  // A fake camera that answers slowly and keeps every track it hands out, to check they all ended.
   await page.addInitScript(() => {
-    const w = window as unknown as { __streams: { live: number; made: number } }
-    w.__streams = { live: 0, made: 0 }
+    const w = window as unknown as { __tracks: MediaStreamTrack[] }
+    w.__tracks = []
     Object.defineProperty(navigator, 'mediaDevices', {
       configurable: true,
       value: {
@@ -140,15 +140,7 @@ test('closing Check stops the camera, even with a second start while the first w
               canvas.height = 48
               canvas.getContext('2d')!.fillRect(0, 0, 64, 48)
               const stream = canvas.captureStream(5)
-              w.__streams.made++
-              w.__streams.live++
-              for (const t of stream.getTracks()) {
-                const stop = t.stop.bind(t)
-                t.stop = () => {
-                  if (t.readyState !== 'ended') w.__streams.live--
-                  stop()
-                }
-              }
+              w.__tracks.push(...stream.getTracks())
               resolve(stream)
             }, 600),
           ),
@@ -156,11 +148,14 @@ test('closing Check stops the camera, even with a second start while the first w
     })
   })
   await page.reload()
+  const tracks = () =>
+    page.evaluate(() => (window as unknown as { __tracks: MediaStreamTrack[] }).__tracks.map((t) => t.readyState))
+
   await page.getByRole('button', { name: 'Check foods' }).click()
   // The camera starts by itself; tap Start again while it is still waiting.
   await sheet(page, 'Check').getByRole('button', { name: 'Start camera' }).click()
-  await expect(sheet(page, 'Check').getByRole('button', { name: 'Stop camera' })).toBeVisible()
+  await expect.poll(async () => (await tracks()).length).toBeGreaterThanOrEqual(1)
+  await expect.poll(async () => (await tracks()).filter((s) => s === 'live').length).toBe(1)
   await sheet(page, 'Check').getByRole('button', { name: 'Close' }).click()
-  await page.waitForTimeout(1000)
-  expect(await page.evaluate(() => (window as unknown as { __streams: { live: number } }).__streams.live)).toBe(0)
+  await expect.poll(tracks).not.toContain('live')
 })
