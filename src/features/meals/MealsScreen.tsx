@@ -145,7 +145,7 @@ export function MealsScreen() {
                   </span>
                 </div>
               ))}
-              {viewed.meal.note && <p className="mt-2 text-sm text-muted">{viewed.meal.note}</p>}
+              {viewed.meal.note && <p className="mt-2 whitespace-pre-line break-words text-sm text-muted">{viewed.meal.note}</p>}
             </div>
             <p className="text-sm text-muted">
               Makes {viewed.meal.servings} {viewed.meal.servings === 1 ? 'serving' : 'servings'} · {formatNumber(viewed.perServing.kcal)}{' '}

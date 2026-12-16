@@ -271,3 +271,31 @@ test('the meal list shows time of day and ingredient tags apart', async ({ page 
   // Badges in day order, whatever order the meal types were ticked in.
   await expect(row('Kuře večer i v poledne').getByLabel('Meal type: Lunch, Dinner')).toBeVisible()
 })
+
+test('a long meal note grows, then scrolls vertically', async ({ page }) => {
+  await tab(page, 'Meals')
+  await page.getByRole('button', { name: 'New meal' }).click()
+  const note = sheet(page, 'New meal').getByLabel('Note (optional)')
+  const box = () =>
+    note.evaluate((el) => ({
+      tag: el.tagName,
+      height: el.clientHeight,
+      scrollHeight: el.scrollHeight,
+      scrollWidth: el.scrollWidth,
+      width: el.clientWidth,
+    }))
+
+  await note.fill('Short')
+  const one = await box()
+  expect(one.tag).toBe('TEXTAREA')
+
+  await note.fill('A long line that has to wrap onto the next line instead of scrolling sideways, because nobody can read a note that way.')
+  const wrapped = await box()
+  expect(wrapped.height).toBeGreaterThan(one.height)
+  expect(wrapped.scrollWidth).toBeLessThanOrEqual(wrapped.width + 1)
+
+  await note.fill(Array.from({ length: 20 }, (_, i) => `Line ${i + 1}`).join('\n'))
+  const many = await box()
+  expect(many.height).toBeLessThan(many.scrollHeight)
+  expect(many.height).toBeLessThanOrEqual(260)
+})

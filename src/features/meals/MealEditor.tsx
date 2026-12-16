@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, ErrorNote, Field, Sheet, SheetDone, inputCls } from '../../components/ui'
+import { AutoTextarea, Button, ErrorNote, Field, Sheet, SheetDone, inputCls } from '../../components/ui'
 import { repo, type MealDetail } from '../../db/repo'
 import type { Food } from '../../db/schema'
 import { mealPerServing, mealTotal } from '../../domain/meals'
@@ -212,7 +212,7 @@ export function MealEditor({ detail, onClose, onSaved }: Props) {
           )}
 
           <Field label="Note (optional)">
-            <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} />
+            <AutoTextarea value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
 
           <SheetDone disabled={busy} onClick={save} />
