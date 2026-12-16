@@ -33,6 +33,20 @@ describe('keepMeasuring', () => {
 
   const targets = () => ({ window: new EventTarget(), document: new EventTarget(), visualViewport: new EventTarget() })
 
+  it('measures again on a touch, at most once a second, for corrections that come later', () => {
+    const t = targets()
+    const measure = vi.fn()
+    keepMeasuring(measure, t)
+    vi.advanceTimersByTime(Math.max(...RECHECK_MS) + 1000)
+    measure.mockClear()
+    t.window.dispatchEvent(new Event('touchstart'))
+    t.window.dispatchEvent(new Event('touchstart'))
+    expect(measure).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(1000)
+    t.window.dispatchEvent(new Event('touchstart'))
+    expect(measure).toHaveBeenCalledTimes(2)
+  })
+
   it('measures at once and again while iOS settles after start-up', () => {
     const measure = vi.fn()
     keepMeasuring(measure, targets())

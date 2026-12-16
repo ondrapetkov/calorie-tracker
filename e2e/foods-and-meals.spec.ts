@@ -299,3 +299,22 @@ test('a long meal note grows, then scrolls vertically', async ({ page }) => {
   expect(many.height).toBeLessThan(many.scrollHeight)
   expect(many.height).toBeLessThanOrEqual(260)
 })
+
+test('typing a long note keeps the editor where it is scrolled to', async ({ page }) => {
+  await tab(page, 'Meals')
+  await page.getByRole('button', { name: 'New meal' }).click()
+  const editor = sheet(page, 'New meal')
+  const note = editor.getByLabel('Note (optional)')
+  await note.fill(Array.from({ length: 6 }, (_, i) => `Line ${i + 1}`).join('\n'))
+  const scroller = editor.locator('div.overflow-y-auto').first()
+  // Room below the editor so it scrolls, then scroll to the bottom as when typing the last lines.
+  await scroller.evaluate((el) => {
+    ;(el.firstElementChild as HTMLElement).style.paddingTop = '900px'
+    el.scrollTop = el.scrollHeight
+  })
+  const before = await scroller.evaluate((el) => el.scrollTop)
+  await note.press('End')
+  await note.pressSequentially('more', { delay: 20 })
+  const after = await scroller.evaluate((el) => el.scrollTop)
+  expect(after).toBeGreaterThanOrEqual(before - 2)
+})

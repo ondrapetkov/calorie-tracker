@@ -55,7 +55,8 @@ export const RECHECK_MS = [100, 400, 1000, 2500, 5000]
 /**
  * Call `measure` now and whenever the viewport may have changed: right away and a few times over
  * the next seconds on start-up, on return to the app (visibilitychange, pageshow, focus), on
- * resize and orientation change; and on every visual-viewport resize.
+ * resize and orientation change; on every visual-viewport resize; and on a touch (at most once a
+ * second).
  */
 export function keepMeasuring(
   measure: () => void,
@@ -71,6 +72,18 @@ export function keepMeasuring(
   for (const type of ['resize', 'orientationchange', 'pageshow', 'focus']) on.window.addEventListener(type, burst)
   on.document.addEventListener('visibilitychange', burst)
   on.visualViewport?.addEventListener('resize', measure)
+  // In case iOS corrects the viewport later still: check on a touch, at most once a second.
+  let lastTouch = -Infinity
+  on.window.addEventListener(
+    'touchstart',
+    () => {
+      const now = Date.now()
+      if (now - lastTouch < 1000) return
+      lastTouch = now
+      measure()
+    },
+    { passive: true },
+  )
 }
 
 /** Apply the compensation to #root and keep it up to date. Returns the current value. */

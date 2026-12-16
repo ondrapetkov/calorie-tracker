@@ -186,9 +186,14 @@ export function AutoTextarea({ className = '', value, ...props }: TextareaHTMLAt
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
+    // Measuring collapses the box for a moment, which would pull a scrolled sheet up: keep where
+    // every scrolling ancestor was.
+    const scrolled: [HTMLElement, number][] = []
+    for (let p = el.parentElement; p; p = p.parentElement) if (p.scrollTop > 0) scrolled.push([p, p.scrollTop])
     el.style.height = 'auto'
     const borders = el.offsetHeight - el.clientHeight
     el.style.height = `${el.scrollHeight + borders}px`
+    for (const [p, top] of scrolled) p.scrollTop = top
   }, [value])
   return (
     <textarea
