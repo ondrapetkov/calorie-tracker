@@ -152,10 +152,11 @@ export function MealsScreen() {
                     {formatNumber(i.grams)} {food?.basis ?? 'g'}
                   </span>
                 )
-                if (!food) {
+                // A deleted food keeps its place in the meal (its values still count) but can't be opened.
+                if (!food || food.deletedAt !== null) {
                   return (
                     <div key={i.id} className="flex justify-between border-b border-line py-2 text-sm">
-                      <span className="truncate pr-2 text-muted">(deleted food)</span>
+                      <span className="truncate pr-2 text-muted">{food ? `${food.name} (deleted)` : '(deleted food)'}</span>
                       {amount}
                     </div>
                   )

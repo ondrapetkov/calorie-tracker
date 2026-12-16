@@ -349,4 +349,11 @@ test("a meal's ingredients show their tags and open the food, and the meal says 
   await detail.getByRole('button', { name: 'Add to diary' }).click()
   await page.getByRole('button', { name: /^Kuře/ }).first().click()
   await expect(sheet(page, 'Kuře')).toContainText('Last eaten today')
+
+  // Deleting the food from there: the meal shows it as deleted, and it no longer opens.
+  await sheet(page, 'Kuře').getByRole('button', { name: new RegExp(chicken) }).click()
+  await sheet(page, 'Edit food').getByRole('button', { name: /^Delete/ }).click()
+  await expect(sheet(page, 'Edit food')).toBeHidden()
+  await expect(sheet(page, 'Kuře')).toContainText(`${chicken} (deleted)`)
+  await expect(sheet(page, 'Kuře').getByRole('button', { name: new RegExp(chicken) })).toHaveCount(0)
 })
